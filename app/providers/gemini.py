@@ -27,22 +27,45 @@ log = logging.getLogger(__name__)
 
 
 class _GeminiBase:
-    def __init__(self, api_key: str, model: str, base_url: str, client: httpx.AsyncClient, timeout_s: float) -> None:
+    def __init__(self, api_key: str, model: str, base_url: str, client: httpx.AsyncClient, timeout_s: float,
+                 thinking_level: str | None = None) -> None:
         self.model = model
+        # Voice turns cannot wait for long reasoning; "minimal" keeps first-token latency low.
+        self.thinking_level = thinking_level
         self._url = f"{base_url.rstrip('/')}/models/{model}"
         self._headers = {"x-goog-api-key": api_key, "content-type": "application/json"}
         self._client = client
         self._timeout = timeout_s
 
+    def _with_thinking(self, body: dict) -> dict:
+        if self.thinking_level:
+            body.setdefault("generationConfig", {})["thinkingConfig"] = {"thinkingLevel": self.thinking_level}
+        return body
+
+    def _thinking_rejected(self, status: int, text: str) -> bool:
+        if status == 400 and self.thinking_level and "thinking" in text.lower():
+            log.warning("model %s rejected thinkingLevel=%s; sending without it", self.model, self.thinking_level)
+            self.thinking_level = None
+            return True
+        return False
+
     async def _post(self, method: str, body: dict) -> dict:
+        body = self._with_thinking(body)
         try:
             resp = await self._client.post(f"{self._url}:{method}", headers=self._headers, json=body,
                                            timeout=self._timeout)
         except httpx.HTTPError as e:
             raise ProviderError(f"gemini {method} transport error: {e}") from e
         if resp.status_code >= 400:
+            if self._thinking_rejected(resp.status_code, resp.text):
+                body["generationConfig"].pop("thinkingConfig", None)
+                return await self._post(method, body)
             raise ProviderError(f"gemini {method} HTTP {resp.status_code}: {resp.text[:300]}")
         return resp.json()
+
+
+class _ThinkingRejected(Exception):
+    pass
 
 
 def _text_of(candidate: dict) -> str:
@@ -61,6 +84,17 @@ class GeminiChat(_GeminiBase):
             ],
             "generationConfig": {"temperature": 0.7, "maxOutputTokens": 120},
         }
+        for attempt in range(2):
+            try:
+                async for text in self._stream(self._with_thinking(body)):
+                    yield text
+                return
+            except _ThinkingRejected:
+                body["generationConfig"].pop("thinkingConfig", None)
+                if attempt:
+                    raise ProviderError("gemini stream rejected request") from None
+
+    async def _stream(self, body: dict) -> AsyncIterator[str]:
         try:
             async with self._client.stream(
                 "POST", f"{self._url}:streamGenerateContent", params={"alt": "sse"},
@@ -68,6 +102,8 @@ class GeminiChat(_GeminiBase):
             ) as resp:
                 if resp.status_code >= 400:
                     detail = (await resp.aread()).decode(errors="replace")[:300]
+                    if self._thinking_rejected(resp.status_code, detail):
+                        raise _ThinkingRejected()
                     raise ProviderError(f"gemini stream HTTP {resp.status_code}: {detail}")
                 async for line in resp.aiter_lines():
                     if not line.startswith("data:"):
@@ -199,7 +235,11 @@ class GeminiTTS(_GeminiBase):
                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": self.voice}}},
             },
         }
-        data = await self._post("generateContent", body)
+        saved, self.thinking_level = self.thinking_level, None
+        try:
+            data = await self._post("generateContent", body)
+        finally:
+            self.thinking_level = saved
         parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
         audio = next((p["inlineData"]["data"] for p in parts if "inlineData" in p), None)
         if not audio:

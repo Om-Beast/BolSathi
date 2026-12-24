@@ -234,23 +234,42 @@ class VoiceSession:
                         first_token.append(time.perf_counter())
                     yield tok
 
+            # Producer/consumer: TTS for sentence N runs while the LLM is still writing sentence N+1,
+            # and audio is sent strictly in order.
             stream = sentence_chunks(tokens())
-            while True:
+            queue: asyncio.Queue[asyncio.Task | None] = asyncio.Queue()
+            pending: list[asyncio.Task] = []
+
+            async def produce() -> None:
                 try:
-                    sentence = await asyncio.wait_for(anext(stream), self.s.llm_timeout_s)
-                except StopAsyncIteration:
-                    break
-                reply_parts.append(sentence)
-                await self.emit({"type": "reply_text", "turn_id": turn_id, "text": sentence})
-                t_tts = time.perf_counter()
-                audio = await asyncio.wait_for(self.p.tts.synthesize(sentence, self.sr), self.s.tts_timeout_s)
-                tts_ms = _ms(t_tts)
-                self.metrics.observe("tts_ms", tts_ms)
-                if "voice_to_voice_ms" not in trace:
-                    trace["tts_first_ms"] = tts_ms
-                    trace["voice_to_voice_ms"] = _ms(t_end)
-                    self.metrics.observe("voice_to_voice_ms", trace["voice_to_voice_ms"])
-                await self.emit_audio(audio)
+                    while True:
+                        try:
+                            sentence = await asyncio.wait_for(anext(stream), self.s.llm_timeout_s)
+                        except StopAsyncIteration:
+                            break
+                        reply_parts.append(sentence)
+                        await self.emit({"type": "reply_text", "turn_id": turn_id, "text": sentence})
+                        task = asyncio.create_task(self._timed_tts(sentence))
+                        pending.append(task)
+                        await queue.put(task)
+                finally:
+                    await queue.put(None)
+
+            async def consume() -> None:
+                while (task := await queue.get()) is not None:
+                    audio, tts_ms = await asyncio.wait_for(task, self.s.tts_timeout_s)
+                    if "voice_to_voice_ms" not in trace:
+                        trace["tts_first_ms"] = tts_ms
+                        trace["voice_to_voice_ms"] = _ms(t_end)
+                        self.metrics.observe("voice_to_voice_ms", trace["voice_to_voice_ms"])
+                    await self.emit_audio(audio)
+
+            try:
+                await asyncio.gather(produce(), consume())
+            finally:
+                for task in pending:
+                    if not task.done():
+                        task.cancel()
 
             if first_token:
                 trace["llm_ttft_ms"] = round((first_token[0] - t_llm) * 1000, 1)
@@ -274,6 +293,13 @@ class VoiceSession:
         finally:
             if reply_parts:  # keep what was actually said (even if cut off) so the LLM context stays truthful
                 self._remember("assistant", " ".join(reply_parts))
+
+    async def _timed_tts(self, text: str) -> tuple[bytes, float]:
+        t0 = time.perf_counter()
+        audio = await self.p.tts.synthesize(text, self.sr)
+        tts_ms = _ms(t0)
+        self.metrics.observe("tts_ms", tts_ms)
+        return audio, tts_ms
 
     async def _speak(self, turn_id: int, text: str) -> None:
         try:

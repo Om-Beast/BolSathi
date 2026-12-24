@@ -186,3 +186,19 @@ def test_real_mode_with_only_gemini_key_builds_gemini_speech():
 
     p = build_providers(Settings(provider_mode="real", gemini_api_key="k", sarvam_api_key=None), Metrics())
     assert p.stt.name == "gemini-stt" and p.tts.name == "gemini-tts"
+
+
+async def test_gemini_drops_thinking_config_if_model_rejects_it():
+    seen = []
+
+    def handler(req):
+        body = json.loads(req.content)
+        seen.append("thinkingConfig" in body["generationConfig"])
+        if body["generationConfig"].get("thinkingConfig"):
+            return httpx.Response(400, text='{"error": "Unknown name thinkingLevel"}')
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": FEEDBACK_JSON}]}}]})
+
+    fb = GeminiFeedback(api_key="k", model="m", base_url="https://g", client=client(handler), timeout_s=5,
+                        thinking_level="minimal")
+    assert (await fb.analyze("I am agree", "B1")).feedback.corrections
+    assert seen == [True, False] and fb.thinking_level is None

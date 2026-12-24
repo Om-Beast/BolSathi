@@ -64,7 +64,9 @@ def build_providers(settings: Settings, metrics: Metrics) -> Providers:
 
     http = httpx.AsyncClient(limits=httpx.Limits(max_connections=200, max_keepalive_connections=50),
                              http2=False)
-    g = dict(api_key=gemini_key, base_url=settings.gemini_base_url, client=http, timeout_s=settings.llm_timeout_s)
+    think = settings.gemini_thinking_level or None
+    g = dict(api_key=gemini_key, base_url=settings.gemini_base_url, client=http, timeout_s=settings.llm_timeout_s,
+             thinking_level=think)
     s = dict(api_key=sarvam_key, base_url=settings.sarvam_base_url, client=http)
     gs = dict(api_key=gemini_key, base_url=settings.gemini_base_url, client=http)
 
@@ -77,7 +79,7 @@ def build_providers(settings: Settings, metrics: Metrics) -> Providers:
                         mode=settings.sarvam_stt_mode, language_code=settings.sarvam_stt_language)
     else:
         log.warning("no Sarvam key: using Gemini for speech-to-text and text-to-speech")
-        stt = GeminiSTT(model=settings.gemini_stt_model, timeout_s=settings.stt_timeout_s, **gs)
+        stt = GeminiSTT(model=settings.gemini_stt_model, timeout_s=settings.stt_timeout_s, thinking_level=think, **gs)
     if sarvam_key:
         tts = SarvamTTS(**s, timeout_s=settings.tts_timeout_s, model=settings.sarvam_tts_model,
                         speaker=settings.sarvam_tts_speaker, language_code=settings.sarvam_tts_language)
