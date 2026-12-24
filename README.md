@@ -1,5 +1,7 @@
 # BolSathi — a real-time, Hinglish-aware voice English tutor
 
+**Live demo:** https://bolsathi-production.up.railway.app (Chrome recommended; allow the mic, or type)
+
 Talk to **Sathi** in English. When you get stuck and switch to Hindi ("phir mujhe *pata nahi*…"), Sathi
 understands, keeps the conversation going and shows you how to say it in English. Every sentence also
 gets a grammar card (with a one-line explanation in Hinglish) and, optionally, a phoneme-level
@@ -106,7 +108,15 @@ Measured in this repo (2-core CPU container, `evals/results/`):
 | 150 concurrent sessions × 2 turns, simulated providers | 300/300 turns, 0 errors · p50 587 ms / p95 642 ms — orchestration overhead stays flat as load triples |
 | Rule-based feedback baseline (40 labelled learner sentences) | 65 % exact-correction accuracy; 0 % on word order → why the LLM path exists |
 
-To measure with real models (fill these in after running):
+Live deployment (Railway, Gemini 3.5 Flash-Lite, browser speech; small sample, Dec 2026):
+
+| Measurement | Result |
+|---|---|
+| Typed turn → first speakable reply (3 turns) | 392–652 ms (LLM first token 315–586 ms) |
+| Spoken turn → first speakable reply (1 turn, Gemini STT) | 2.56 s (STT 2.0 s) — Sarvam Saaras STT is the planned fix |
+| Grammar card latency | 0.7–2.2 s, off the spoken path |
+
+To measure with real models at scale (fill these in after running):
 
 | Measurement | Command | Result |
 |---|---|---|

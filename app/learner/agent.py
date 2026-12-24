@@ -77,7 +77,15 @@ class PlannerAgent:
         return await self._fallback(learner_id, trace)
 
     async def _fallback(self, learner_id: str, trace: list[dict]) -> SessionPlan:
-        areas = [a["category"] for a in await self.repo.weak_areas(learner_id, 2)] or ["other"]
+        areas = [a["category"] for a in await self.repo.weak_areas(learner_id, 2)]
+        if not areas:  # brand-new learner: a warm-up, not a "weak area" we have no evidence for
+            return SessionPlan(
+                goal="Warm-up: speak freely so Sathi can learn your level",
+                focus_categories=["fluency"],
+                drills=DRILL_BANK["other"][:3],
+                opening_line="Hi, I'm Sathi! Tell me a little about yourself. What do you do?",
+                source="fallback", trace=trace,
+            )
         return SessionPlan(
             goal=f"Practice {areas[0].replace('_', ' ')} in everyday conversation",
             focus_categories=areas,

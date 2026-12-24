@@ -57,7 +57,7 @@ function renderFeedback(ev) {
     html += `<div class="row">${same ? "🗣 " + esc(c.original) : `<del>${esc(c.original)}</del> → <ins>${esc(c.corrected)}</ins>`}
              <div class="why">${esc(c.explanation_hi)}</div></div>`;
   }
-  for (const h of fb.hindi_to_english) html += `<div class="row">🇮🇳 <b>${esc(h.hindi)}</b> → <ins>${esc(h.english)}</ins></div>`;
+  for (const h of fb.hindi_to_english) html += `<div class="row">🗣 <b>${esc(h.hindi)}</b> → <ins>${esc(h.english)}</ins></div>`;
   if (fb.better_phrasing) html += `<div class="row">✨ Natural: <i>${esc(fb.better_phrasing)}</i></div>`;
   const r = ev.routing;
   html += `<div class="meta"><span>${esc(r.model)}${r.escalated ? " (escalated: " + esc(r.route_reason) + ")" : ""}</span>
