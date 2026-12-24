@@ -146,3 +146,43 @@ async def test_local_slm_invalid_json_raises_for_router():
 def test_confidence_from_logprobs_edge_cases():
     assert confidence_from_logprobs([]) == 0.0
     assert confidence_from_logprobs([("{", -5.0)]) == 0.0
+
+
+async def test_gemini_stt_sends_inline_wav():
+    def handler(req):
+        body = json.loads(req.content)
+        parts = body["contents"][0]["parts"]
+        assert parts[1]["inlineData"]["mimeType"] == "audio/wav"
+        assert base64.b64decode(parts[1]["inlineData"]["data"])[:4] == b"RIFF"
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "I go market, phir"}]}}]})
+
+    from app.providers.gemini import GeminiSTT
+    stt = GeminiSTT(api_key="k", model="m", base_url="https://g", client=client(handler), timeout_s=5)
+    assert (await stt.transcribe(speech(300), 16_000)).text == "I go market, phir"
+
+
+async def test_gemini_tts_resamples_24k_to_16k():
+    import numpy as np
+
+    from app.audio import float_to_pcm16
+    from app.providers.gemini import GeminiTTS
+
+    pcm24 = float_to_pcm16(np.zeros(24_000, dtype=np.float32))  # 1 s at 24 kHz
+
+    def handler(req):
+        body = json.loads(req.content)
+        assert body["generationConfig"]["responseModalities"] == ["AUDIO"]
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [
+            {"inlineData": {"mimeType": "audio/L16;rate=24000", "data": base64.b64encode(pcm24).decode()}}]}}]})
+
+    tts = GeminiTTS(api_key="k", model="m", base_url="https://g", client=client(handler), timeout_s=5)
+    assert len(await tts.synthesize("Hello", 16_000)) == 16_000 * 2
+
+
+def test_real_mode_with_only_gemini_key_builds_gemini_speech():
+    from app.config import Settings
+    from app.metrics import Metrics
+    from app.providers.registry import build_providers
+
+    p = build_providers(Settings(provider_mode="real", gemini_api_key="k", sarvam_api_key=None), Metrics())
+    assert p.stt.name == "gemini-stt" and p.tts.name == "gemini-tts"

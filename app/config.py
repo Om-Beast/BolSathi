@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     gemini_chat_model: str = "gemini-3.5-flash-lite"
     gemini_feedback_model: str = "gemini-3.5-flash-lite"
+    # Used only when no Sarvam key is set: the whole app then runs on one Gemini key.
+    gemini_stt_model: str = "gemini-3.5-flash-lite"
+    gemini_tts_model: str = "gemini-3.1-flash-tts-preview"
+    gemini_tts_voice: str = "Kore"
     llm_timeout_s: float = 10.0
     stt_timeout_s: float = 8.0
     tts_timeout_s: float = 8.0

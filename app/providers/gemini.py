@@ -11,7 +11,15 @@ from collections.abc import AsyncIterator
 
 import httpx
 
-from app.providers.base import AgentMessage, AgentStep, ChatTurn, ProviderError, ToolCall, ToolSpec
+from app.providers.base import (
+    AgentMessage,
+    AgentStep,
+    ChatTurn,
+    ProviderError,
+    ToolCall,
+    ToolSpec,
+    Transcript,
+)
 from app.tutor.prompts import FEEDBACK_SYSTEM_PROMPT, feedback_user_prompt
 from app.tutor.schemas import GEMINI_FEEDBACK_SCHEMA, Feedback, ModelAnalysis, Usage
 
@@ -139,3 +147,62 @@ class GeminiToolLLM(_GeminiBase):
         ]
         text = "".join(p.get("text", "") for p in parts) or None
         return AgentStep(text=None if calls else text, tool_calls=calls)
+
+
+class GeminiSTT(_GeminiBase):
+    """Speech-to-text through Gemini audio understanding (used when no Sarvam key is configured)."""
+
+    name = "gemini-stt"
+    PROMPT = ("Transcribe this audio exactly as spoken. The speaker is an Indian learner practising English and "
+              "may mix in Hindi: write Hindi words in Roman script as heard (e.g. 'matlab', 'pata nahi'). "
+              "Do not correct grammar, do not translate, do not add anything. Return only the transcript; "
+              "return an empty string if there is no speech.")
+
+    async def transcribe(self, pcm: bytes, sample_rate: int) -> Transcript:
+        import base64
+
+        from app.audio import pcm_to_wav
+
+        body = {
+            "contents": [{"role": "user", "parts": [
+                {"text": self.PROMPT},
+                {"inlineData": {"mimeType": "audio/wav",
+                                "data": base64.b64encode(pcm_to_wav(pcm, sample_rate)).decode()}},
+            ]}],
+            "generationConfig": {"temperature": 0.0, "maxOutputTokens": 300},
+        }
+        data = await self._post("generateContent", body)
+        candidates = data.get("candidates") or []
+        text = _text_of(candidates[0]).strip() if candidates else ""
+        return Transcript(text=text.strip('"'), provider=f"gemini:{self.model}")
+
+
+class GeminiTTS(_GeminiBase):
+    """Text-to-speech with a Gemini TTS model; returns PCM16 at the requested rate."""
+
+    name = "gemini-tts"
+    SOURCE_RATE = 24_000  # Gemini TTS returns 24 kHz 16-bit mono PCM
+
+    def __init__(self, *args, voice: str = "Kore", **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.voice = voice
+
+    async def synthesize(self, text: str, sample_rate: int) -> bytes:
+        import base64
+
+        from app.audio import float_to_pcm16, pcm16_to_float, resample
+
+        body = {
+            "contents": [{"role": "user", "parts": [{"text": text}]}],
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": self.voice}}},
+            },
+        }
+        data = await self._post("generateContent", body)
+        parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+        audio = next((p["inlineData"]["data"] for p in parts if "inlineData" in p), None)
+        if not audio:
+            raise ProviderError("gemini tts returned no audio")
+        pcm = base64.b64decode(audio)
+        return float_to_pcm16(resample(pcm16_to_float(pcm), self.SOURCE_RATE, sample_rate))

@@ -54,26 +54,36 @@ def build_providers(settings: Settings, metrics: Metrics) -> Providers:
             info={"mode": "fake"},
         )
 
-    from app.providers.gemini import GeminiChat, GeminiFeedback, GeminiToolLLM
+    from app.providers.gemini import GeminiChat, GeminiFeedback, GeminiSTT, GeminiToolLLM, GeminiTTS
     from app.providers.local_slm import LocalSLMFeedback
     from app.providers.sarvam import SarvamSTT, SarvamTTS
 
     gemini_key, sarvam_key = _secret(settings.gemini_api_key), _secret(settings.sarvam_api_key)
-    missing = [n for n, v in (("BOLSATHI_GEMINI_API_KEY", gemini_key), ("BOLSATHI_SARVAM_API_KEY", sarvam_key)) if not v]
-    if missing:
-        raise RuntimeError(f"provider_mode=real needs {', '.join(missing)} (see .env.example)")
+    if not gemini_key:
+        raise RuntimeError("provider_mode=real needs BOLSATHI_GEMINI_API_KEY (see .env.example)")
 
     http = httpx.AsyncClient(limits=httpx.Limits(max_connections=200, max_keepalive_connections=50),
                              http2=False)
     g = dict(api_key=gemini_key, base_url=settings.gemini_base_url, client=http, timeout_s=settings.llm_timeout_s)
     s = dict(api_key=sarvam_key, base_url=settings.sarvam_base_url, client=http)
+    gs = dict(api_key=gemini_key, base_url=settings.gemini_base_url, client=http)
 
+    tts: TTSProvider
     if settings.stt_provider == "whisper":
         from app.providers.whisper_local import WhisperSTT
         stt: STTProvider = WhisperSTT(settings.whisper_model, settings.whisper_device)
-    else:
+    elif sarvam_key:
         stt = SarvamSTT(**s, timeout_s=settings.stt_timeout_s, model=settings.sarvam_stt_model,
                         mode=settings.sarvam_stt_mode, language_code=settings.sarvam_stt_language)
+    else:
+        log.warning("no Sarvam key: using Gemini for speech-to-text and text-to-speech")
+        stt = GeminiSTT(model=settings.gemini_stt_model, timeout_s=settings.stt_timeout_s, **gs)
+    if sarvam_key:
+        tts = SarvamTTS(**s, timeout_s=settings.tts_timeout_s, model=settings.sarvam_tts_model,
+                        speaker=settings.sarvam_tts_speaker, language_code=settings.sarvam_tts_language)
+    else:
+        tts = GeminiTTS(model=settings.gemini_tts_model, timeout_s=settings.tts_timeout_s,
+                        voice=settings.gemini_tts_voice, **gs)
 
     primary = (LocalSLMFeedback(settings.local_slm_url, settings.local_slm_model, http, settings.router_local_timeout_s)
                if settings.local_slm_url else None)
@@ -86,12 +96,11 @@ def build_providers(settings: Settings, metrics: Metrics) -> Providers:
         stt=stt,
         chat=GeminiChat(model=settings.gemini_chat_model, **g),
         router=router,
-        tts=SarvamTTS(**s, timeout_s=settings.tts_timeout_s, model=settings.sarvam_tts_model,
-                      speaker=settings.sarvam_tts_speaker, language_code=settings.sarvam_tts_language),
+        tts=tts,
         planner=GeminiToolLLM(model=settings.gemini_chat_model, **g),
         phonemes=phonemes,
         http=http,
-        info={"mode": "real", "stt": stt.name, "local_slm": bool(primary)},
+        info={"mode": "real", "stt": stt.name, "tts": tts.name, "local_slm": bool(primary)},
     )
 
 
