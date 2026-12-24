@@ -29,6 +29,11 @@ async def voice(ws: WebSocket, learner_id: str | None = None, level: str = "B1",
         await ws.close(code=1013, reason="server busy, retry shortly")
         state.metrics.inc("ws.rejected_busy")
         return
+    ip = ws.client.host if ws.client else "unknown"
+    if not state.limits.open_session(ip):
+        await ws.close(code=1013, reason="too many open sessions from your network")
+        state.metrics.inc("ws.rejected_per_ip")
+        return
     level = level.upper() if level.upper() in _LEVELS else "B1"
     state.active_sessions += 1
     session: VoiceSession | None = None
@@ -42,7 +47,7 @@ async def voice(ws: WebSocket, learner_id: str | None = None, level: str = "B1",
         session = VoiceSession(
             send_json=ws.send_json, send_bytes=ws.send_bytes, providers=state.providers,
             settings=state.settings, metrics=state.metrics, repo=state.repo,
-            learner_id=learner.id, level=learner.level, goal=goal,
+            learner_id=learner.id, level=learner.level, goal=goal, client_ip=ip, limits=state.limits,
         )
         await session.start(opening_line=opening)
         while True:
@@ -71,3 +76,4 @@ async def voice(ws: WebSocket, learner_id: str | None = None, level: str = "B1",
                 await session.close()
         finally:
             state.active_sessions -= 1
+            state.limits.close_session(ip)

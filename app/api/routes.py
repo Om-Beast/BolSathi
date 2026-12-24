@@ -1,5 +1,6 @@
 """REST API: learners, memory, planning, pronunciation scoring, health and metrics."""
 
+import time
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
@@ -23,6 +24,31 @@ class LearnerOut(BaseModel):
     id: str
     name: str
     level: str
+
+
+class VoteIn(BaseModel):
+    session_id: str = Field(min_length=8, max_length=36)
+    turn_id: int = Field(ge=1, le=10_000)
+    helpful: bool
+
+
+_stats_cache: dict = {"at": 0.0, "data": None}
+
+
+@router.get("/api/stats")
+async def stats(request: Request) -> dict:
+    """Anonymous usage numbers (counts and timings only), cached for 30 s."""
+    if time.monotonic() - _stats_cache["at"] > 30 or _stats_cache["data"] is None:
+        _stats_cache["data"] = await request.app.state.repo.stats()
+        _stats_cache["at"] = time.monotonic()
+    return _stats_cache["data"]
+
+
+@router.post("/api/feedback", status_code=204)
+async def vote(body: VoteIn, request: Request) -> None:
+    if not await request.app.state.repo.record_vote(body.session_id, body.turn_id, body.helpful):
+        raise HTTPException(404, "no feedback card for that turn")
+    request.app.state.metrics.inc("feedback_vote." + ("up" if body.helpful else "down"))
 
 
 @router.get("/health")

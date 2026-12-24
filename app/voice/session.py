@@ -78,7 +78,7 @@ def _ms(since: float) -> float:
 class VoiceSession:
     def __init__(self, *, send_json: SendJSON, send_bytes: SendBytes, providers: Providers, settings: Settings,
                  metrics: Metrics, repo: LearnerRepo, learner_id: str, level: str,
-                 goal: str | None = None) -> None:
+                 goal: str | None = None, client_ip: str = "unknown", limits=None) -> None:
         self.id = str(uuid.uuid4())
         self._send_json, self._send_bytes = send_json, send_bytes
         self.p, self.s, self.metrics, self.repo = providers, settings, metrics, repo
@@ -98,6 +98,8 @@ class VoiceSession:
         self._send_lock = asyncio.Lock()
         self._db_session_id: str | None = None
         self.closed = False
+        self.client_ip = client_ip
+        self.limits = limits
 
     # ---------------------------------------------------------------- transport
     async def emit(self, payload: dict) -> None:
@@ -168,7 +170,7 @@ class VoiceSession:
 
     async def on_text(self, text: str) -> None:
         """Typed input (accessibility, noisy rooms, testing). Same pipeline minus STT."""
-        text = text.strip()[:500]
+        text = text.strip()[: self.s.max_text_input_chars]
         if not text:
             return
         if self.is_responding:
@@ -192,6 +194,14 @@ class VoiceSession:
 
     # ---------------------------------------------------------------- turn
     def _start_turn(self, pcm: bytes | None, text: str | None, t_end: float) -> None:
+        if self.limits is not None:
+            ok, window = self.limits.allow_turn(self.client_ip)
+            if not ok:
+                self.metrics.inc(f"rate_limited.{window}")
+                msg = ("Slow down a little: you can send about 20 sentences a minute. Try again in a moment."
+                       if window == "minute" else "You've reached today's practice limit on this network. Come back tomorrow.")
+                self._spawn(self.emit({"type": "error", "code": "rate_limited", "message": msg}))
+                return
         self._turn_seq += 1
         self._active_turn = self._turn_seq
         self._active = asyncio.create_task(self._run_turn(self._turn_seq, pcm, text, t_end))
@@ -287,6 +297,8 @@ class VoiceSession:
                 self.metrics.observe("llm_ttft_ms", trace["llm_ttft_ms"])
             trace["turn_ms"] = _ms(t_end)
             self.metrics.observe("turn_ms", trace["turn_ms"])
+            self.repo.track(self._safe(self.repo.record_turn(
+                self.id, turn_id, "voice" if pcm else "text", trace.get("voice_to_voice_ms"), mix.is_code_mixed)))
             await self.emit({"type": "reply_end", "turn_id": turn_id})
             await self.emit({"type": "turn_metrics", **trace})
         except asyncio.CancelledError:
@@ -328,6 +340,13 @@ class VoiceSession:
         except (TimeoutError, ProviderError) as e:
             log.warning("opening line failed: %s", e)
 
+    @staticmethod
+    async def _safe(coro) -> None:
+        try:
+            await coro
+        except Exception:  # noqa: BLE001 - analytics must never affect the conversation
+            log.exception("analytics write failed")
+
     def _remember(self, role: str, text: str) -> None:
         self.history.append(ChatTurn(role=role, text=text))  # type: ignore[arg-type]
         overflow = len(self.history) - self.s.history_turns
@@ -344,6 +363,8 @@ class VoiceSession:
             await self.emit({"type": "feedback_unavailable", "turn_id": turn_id})
             return
         feedback = routed.analysis.feedback
+        self.repo.track(self._safe(self.repo.record_feedback_shown(
+            self.id, turn_id, len(feedback.corrections), routed.analysis.model)))
         await self.emit({"type": "feedback", "turn_id": turn_id, "text": text,
                          "feedback": feedback.model_dump(mode="json"), "routing": routed.to_event()})
         try:

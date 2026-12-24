@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -45,6 +45,34 @@ class PracticeSession(Base):
     turns: Mapped[int] = mapped_column(Integer, default=0)
     mistakes: Mapped[int] = mapped_column(Integer, default=0)
     barge_ins: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class TurnEvent(Base):
+    """One learner turn, anonymous: timings and counts only, no text or audio."""
+
+    __tablename__ = "turn_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(String(36), index=True)
+    turn_id: Mapped[int] = mapped_column(Integer)
+    mode: Mapped[str] = mapped_column(String(8))  # voice | text
+    voice_to_voice_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    code_mixed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+
+class FeedbackEvent(Base):
+    """Grammar card shown for a turn, and the learner's verdict on it if they gave one."""
+
+    __tablename__ = "feedback_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(String(36), index=True)
+    turn_id: Mapped[int] = mapped_column(Integer)
+    corrections: Mapped[int] = mapped_column(Integer, default=0)
+    model: Mapped[str] = mapped_column(String(80))
+    helpful: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    __table_args__ = (Index("ix_feedback_session_turn", "session_id", "turn_id"),)
 
 
 def make_engine(url: str) -> AsyncEngine:

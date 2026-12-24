@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -75,12 +75,29 @@ class Settings(BaseSettings):
     history_turns: int = 12
     shutdown_drain_s: float = 10.0
 
+    # Abuse / quota protection (per client IP)
+    max_sessions_per_ip: int = 3
+    turns_per_ip_per_minute: int = 20
+    turns_per_ip_per_day: int = 400
+    api_requests_per_ip_per_minute: int = 60
+    max_text_input_chars: int = 400
+
     # Simulated provider latencies (fake mode only)
     fake_stt_ms: int = 150
     fake_llm_ttft_ms: int = 250
     fake_llm_token_ms: int = 12
     fake_tts_ms: int = 120
     fake_feedback_ms: int = 300
+
+
+    @field_validator("database_url")
+    @classmethod
+    def _async_driver(cls, v: str) -> str:
+        """Accept the plain URLs hosting providers hand out (postgres://...) and select the async driver."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+asyncpg://" + v[len(prefix):]
+        return v
 
 
 @lru_cache

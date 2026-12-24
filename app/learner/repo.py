@@ -7,10 +7,10 @@ from collections.abc import Coroutine
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.learner.db import Learner, Mistake, PracticeSession
+from app.learner.db import FeedbackEvent, Learner, Mistake, PracticeSession, TurnEvent
 from app.tutor.schemas import Correction, ErrorCategory
 
 
@@ -104,3 +104,57 @@ class LearnerRepo:
                 ps.ended_at = datetime.now(UTC)
                 ps.turns, ps.mistakes, ps.barge_ins = turns, mistakes, barge_ins
                 await s.commit()
+
+    # ------------------------------------------------------------ anonymous product analytics
+    async def record_turn(self, session_id: str, turn_id: int, mode: str, v2v_ms: float | None,
+                          code_mixed: bool) -> None:
+        async with self._sm() as s:
+            s.add(TurnEvent(session_id=session_id, turn_id=turn_id, mode=mode, voice_to_voice_ms=v2v_ms,
+                            code_mixed=code_mixed))
+            await s.commit()
+
+    async def record_feedback_shown(self, session_id: str, turn_id: int, corrections: int, model: str) -> None:
+        async with self._sm() as s:
+            s.add(FeedbackEvent(session_id=session_id, turn_id=turn_id, corrections=corrections, model=model[:80]))
+            await s.commit()
+
+    async def record_vote(self, session_id: str, turn_id: int, helpful: bool) -> bool:
+        async with self._sm() as s:
+            res = await s.execute(update(FeedbackEvent)
+                                  .where(FeedbackEvent.session_id == session_id, FeedbackEvent.turn_id == turn_id)
+                                  .values(helpful=helpful))
+            await s.commit()
+            return (res.rowcount or 0) > 0
+
+    async def stats(self) -> dict:
+        async with self._sm() as s:
+            learners = await s.scalar(select(func.count(func.distinct(PracticeSession.learner_id))))
+            sessions = await s.scalar(select(func.count()).select_from(PracticeSession))
+            turns = await s.scalar(select(func.count()).select_from(TurnEvent))
+            voice_turns = await s.scalar(select(func.count()).select_from(TurnEvent).where(TurnEvent.mode == "voice"))
+            mixed = await s.scalar(select(func.count()).select_from(TurnEvent).where(TurnEvent.code_mixed.is_(True)))
+            corrected = await s.scalar(select(func.count()).select_from(FeedbackEvent)
+                                       .where(FeedbackEvent.corrections > 0))
+            votes = (await s.execute(select(FeedbackEvent.helpful, func.count()).where(FeedbackEvent.helpful.is_not(None))
+                                     .group_by(FeedbackEvent.helpful))).all()
+            cats = (await s.execute(select(Mistake.category, func.count()).group_by(Mistake.category)
+                                    .order_by(func.count().desc()).limit(5))).all()
+            lat = [r[0] for r in (await s.execute(select(TurnEvent.voice_to_voice_ms, TurnEvent.mode)
+                                                  .where(TurnEvent.voice_to_voice_ms.is_not(None))
+                                                  .order_by(TurnEvent.id.desc()).limit(500))).all()]
+        up = sum(n for h, n in votes if h)
+        total_votes = sum(n for _, n in votes)
+        total_mistakes = sum(n for _, n in cats) or 1
+        lat.sort()
+        return {
+            "learners": learners or 0,
+            "sessions": sessions or 0,
+            "turns": turns or 0,
+            "voice_turns": voice_turns or 0,
+            "code_mixed_turns": mixed or 0,
+            "sentences_corrected": corrected or 0,
+            "feedback_votes": total_votes,
+            "feedback_helpful_rate": round(up / total_votes, 3) if total_votes else None,
+            "top_mistakes": [{"category": c, "share": round(n / total_mistakes, 3)} for c, n in cats],
+            "first_reply_p50_ms": round(lat[len(lat) // 2], 1) if lat else None,
+        }

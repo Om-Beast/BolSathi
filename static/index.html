@@ -2,91 +2,69 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>BolSathi · Speak English with Sathi</title>
-  <style>
-    :root {
-      --bg: #f6f7fb; --card: #fff; --ink: #1b1f2a; --muted: #6b7280; --line: #e5e7eb;
-      --brand: #4f46e5; --brand-soft: #eef2ff; --good: #059669; --warn: #b45309; --bad: #dc2626;
-      --hindi: #fff7ed; --radius: 14px;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#0f1117; --card:#171a23; --ink:#e7e9ef; --muted:#9aa0ad; --line:#2a2f3a;
-              --brand:#818cf8; --brand-soft:#1e2140; --hindi:#2a2016; }
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-           background: var(--bg); color: var(--ink); }
-    header { position: sticky; top: 0; z-index: 2; background: var(--card); border-bottom: 1px solid var(--line);
-             padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-    h1 { font-size: 18px; margin: 0; } h1 span { color: var(--brand); }
-    .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--brand-soft); color: var(--brand); }
-    .spacer { flex: 1; }
-    select, input[type=text] { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px;
-                               background: var(--card); color: var(--ink); }
-    label { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
-    main { max-width: 760px; margin: 0 auto; padding: 16px 16px 180px; }
-    #plan { display: none; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-            padding: 12px 14px; margin-bottom: 14px; }
-    #plan h3 { margin: 0 0 6px; font-size: 14px; } #plan ul { margin: 6px 0 0 18px; padding: 0; color: var(--muted); }
-    .msg { display: flex; margin: 10px 0; } .msg.user { justify-content: flex-end; }
-    .bubble { max-width: 82%; padding: 10px 14px; border-radius: var(--radius); background: var(--card);
-              border: 1px solid var(--line); }
-    .user .bubble { background: var(--brand); color: #fff; border-color: transparent; }
-    .hi { background: var(--hindi); color: var(--warn); border-radius: 4px; padding: 0 3px; }
-    .user .hi { color: #fff; background: rgba(255,255,255,.22); }
-    .cut { opacity: .55; } .cut::after { content: " (interrupted)"; font-size: 12px; }
-    .card { margin: -2px 0 12px auto; max-width: 82%; background: var(--card); border: 1px solid var(--line);
-            border-left: 4px solid var(--good); border-radius: var(--radius); padding: 10px 14px; font-size: 14px; }
-    .card.has-errors { border-left-color: var(--warn); }
-    .card .row { margin: 6px 0; } .card del { color: var(--bad); } .card ins { color: var(--good); text-decoration: none; font-weight: 600; }
-    .card .why { color: var(--muted); font-size: 13px; }
-    .meta { font-size: 11.5px; color: var(--muted); margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; }
-    .pron .w { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 6px; border-radius: 6px; }
-    .w.good { background: #d1fae5; color: #065f46; } .w.needs_work { background: #fef3c7; color: #92400e; }
-    .w.missed { background: #fee2e2; color: #991b1b; } .w.oov { background: var(--line); }
-    footer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--line);
-             padding: 14px 16px; }
-    .controls { max-width: 760px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
-    #mic { width: 64px; height: 64px; border-radius: 50%; border: none; cursor: pointer; background: var(--brand);
-           color: #fff; font-size: 26px; flex: none; box-shadow: 0 4px 14px rgba(79,70,229,.35); transition: transform .15s; }
-    #mic.live { background: var(--bad); animation: pulse 1.6s infinite; }
-    #mic.user-talking { transform: scale(1.08); }
-    @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(220,38,38,.45)} 70%{box-shadow:0 0 0 16px rgba(220,38,38,0)} 100%{box-shadow:0 0 0 0 rgba(220,38,38,0)} }
-    #status { font-size: 13px; color: var(--muted); min-width: 110px; }
-    form { flex: 1; display: flex; gap: 8px; } form input { flex: 1; }
-    button.send { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink);
-                  border-radius: 10px; padding: 6px 12px; cursor: pointer; }
-    .empty { text-align: center; color: var(--muted); margin-top: 60px; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>BolSathi: practise spoken English with Sathi</title>
+  <meta name="description" content="Speak English with Sathi, an AI speaking partner. Get stuck? Say it in Hindi and Sathi helps you say it in English." />
+  <meta name="theme-color" content="#F6F8FC" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<header>
-  <h1>Bol<span>Sathi</span></h1>
-  <span class="badge" id="mode">offline</span>
-  <div class="spacer"></div>
-  <label>Level
-    <select id="level">
-      <option>A1</option><option>A2</option><option selected>B1</option><option>B2</option><option>C1</option><option>C2</option>
-    </select>
-  </label>
-  <label><input type="checkbox" id="usePlan" checked /> Plan my session</label>
-</header>
+  <header class="top">
+    <a class="wordmark" href="/" aria-label="BolSathi home">Bol<span>Sathi</span></a>
+    <div class="top-controls">
+      <label class="level">
+        <span class="sr-only">Your English level</span>
+        <select id="level" aria-label="Your English level">
+          <option value="A1">A1 Beginner</option>
+          <option value="A2">A2 Basic</option>
+          <option value="B1" selected>B1 Intermediate</option>
+          <option value="B2">B2 Upper-int.</option>
+          <option value="C1">C1 Advanced</option>
+          <option value="C2">C2 Fluent</option>
+        </select>
+      </label>
+      <label class="switch" title="Sathi plans today's practice from your past mistakes"><input type="checkbox" id="usePlan" checked /><span class="long">Plan my practice</span><span class="short">Plan</span></label>
+    </div>
+  </header>
 
-<main>
-  <section id="plan"></section>
-  <section id="feed"><p class="empty">Tap the mic and talk to Sathi in English.<br/>Hindi beech mein aa jaye toh koi baat nahi.</p></section>
-</main>
+  <main id="page" class="page">
+    <section id="hero" class="hero">
+      <h1>Speak English with Sathi.</h1>
+      <p class="lede">Get stuck? Say it in Hindi. Sathi keeps the conversation going and shows you how to say it in English.</p>
+      <ul class="how">
+        <li><span class="dot ink"></span>Tap the ink drop and talk, or type below.</li>
+        <li><span class="dot red"></span>Mistakes come back marked like a teacher's copy check.</li>
+        <li><span class="dot gold"></span>Hindi words are underlined, with an English way to say them.</li>
+      </ul>
+      <p id="proof" class="proof" hidden></p>
+    </section>
 
-<footer>
-  <div class="controls">
-    <button id="mic" title="Start / stop">🎙</button>
-    <div id="status">Ready</div>
-    <form id="typed"><input type="text" id="text" placeholder="…or type a sentence" autocomplete="off" />
-      <button class="send" type="submit">Send</button></form>
-  </div>
-</footer>
+    <section id="plan" class="plan" hidden aria-live="polite"></section>
+    <ol id="feed" class="feed" aria-live="polite"></ol>
+    <p class="privacy">Your voice is sent to Google Gemini to understand it. No audio is stored. We keep anonymous usage counts and the mistakes you make, so Sathi can plan your next practice.</p>
+  </main>
 
-<script src="app.js"></script>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <footer class="dock">
+    <div class="dock-inner">
+      <button id="orbBtn" class="orb-btn" aria-label="Start speaking" aria-pressed="false">
+        <canvas id="orb" width="176" height="176" aria-hidden="true"></canvas>
+      </button>
+      <div class="dock-right">
+        <p id="status" class="status">Tap the ink drop to start</p>
+        <form id="typed" class="typed" autocomplete="off">
+          <label for="text" class="sr-only">Type a sentence</label>
+          <input type="text" id="text" maxlength="400" placeholder="Or type a sentence…" />
+          <button type="submit" class="send">Send</button>
+        </form>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
 </body>
 </html>

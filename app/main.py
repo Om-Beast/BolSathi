@@ -5,7 +5,8 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import routes, ws
@@ -14,6 +15,7 @@ from app.learner.db import init_db, make_engine, make_sessionmaker
 from app.learner.repo import LearnerRepo
 from app.metrics import Metrics
 from app.providers.registry import Providers, build_providers
+from app.ratelimit import Limits
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -34,6 +36,7 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
         if providers is not None:
             app.state.providers.router.metrics = metrics
         app.state.active_sessions = 0
+        app.state.limits = Limits(settings)
         try:
             yield
         finally:
@@ -49,6 +52,15 @@ def create_app(settings: Settings | None = None, providers: Providers | None = N
 
     app = FastAPI(title="BolSathi", version="0.1.0", lifespan=lifespan,
                   description="Real-time Hinglish-aware voice English tutor")
+    @app.middleware("http")
+    async def api_rate_limit(request: Request, call_next):
+        if request.url.path.startswith("/api/"):
+            ip = request.client.host if request.client else "unknown"
+            if not request.app.state.limits.api_minute.allow(ip):
+                return JSONResponse({"detail": "Too many requests. Try again in a minute."}, status_code=429,
+                                    headers={"Retry-After": "60"})
+        return await call_next(request)
+
     app.include_router(routes.router)
     app.include_router(ws.router)
     if STATIC_DIR.exists():
