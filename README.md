@@ -92,12 +92,8 @@ export BOLSATHI_LOCAL_SLM_URL=http://<gpu-host>:8001/v1
 point a free DuckDNS name at its IP, then run `deploy/aws/setup.sh`. Docker Compose brings up the API,
 Postgres and Caddy (automatic HTTPS, needed for the browser mic, and WebSocket proxying).
 
-**Railway:** New project → deploy from GitHub; the Dockerfile reads `$PORT`. Add the two keys as variables.
+**Railway (what the live demo uses):** New project → deploy from GitHub. `railway.json` pins the Dockerfile build, start command and `/health` healthcheck. Add the two keys as service variables.
 
-**Render (free, sleeps when idle):** `render.yaml` is a Render Blueprint: Dashboard → New → Blueprint → select this repo → paste the Gemini
-and Sarvam keys when asked. WebSockets work on Render web services. Free instances sleep when idle, so
-the first request after a while takes longer. For a keyless demo set `BOLSATHI_PROVIDER_MODE=fake`
-(the UI then shows "offline demo").
 
 ## Results
 
