@@ -1,0 +1,18 @@
+# Production overlay for a single EC2 box: Caddy terminates HTTPS (browsers only allow the mic on
+# https), proxies HTTP + WebSockets to the API, and renews certificates automatically.
+services:
+  api:
+    ports: !reset []
+    expose: ["8000"]
+  caddy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN, e.g. bolsathi.duckdns.org}
+    volumes:
+      - ./deploy/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [api]
+    restart: unless-stopped
+volumes:
+  caddy_data:

@@ -1,0 +1,22 @@
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    env_file: [.env]
+    environment:
+      BOLSATHI_DATABASE_URL: postgresql+asyncpg://sathi:sathi@db:5432/bolsathi
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: sathi, POSTGRES_PASSWORD: sathi, POSTGRES_DB: bolsathi }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sathi -d bolsathi"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:

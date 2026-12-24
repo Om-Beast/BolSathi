@@ -1,0 +1,15 @@
+{
+  "n": 40,
+  "primary": "heuristic",
+  "primary_accuracy": 0.65,
+  "primary_accuracy_by_kind": {
+    "article": 0.5,
+    "correct": 1.0,
+    "preposition": 0.0,
+    "redundancy": 1.0,
+    "subject_verb": 0.75,
+    "tense": 0.667,
+    "vocabulary": 0.714,
+    "word_order": 0.0
+  }
+}

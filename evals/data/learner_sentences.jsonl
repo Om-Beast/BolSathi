@@ -1,0 +1,40 @@
+{"kind": "vocabulary", "text": "I am agree with your point.", "expected": "I agree with your point."}
+{"kind": "vocabulary", "text": "We are agree to the plan.", "expected": "We agree to the plan."}
+{"kind": "subject_verb", "text": "She work in a bank.", "expected": "She works in a bank."}
+{"kind": "subject_verb", "text": "He go to the gym every morning.", "expected": "He goes to the gym every morning."}
+{"kind": "subject_verb", "text": "My brother like cricket very much.", "expected": "My brother likes cricket very much."}
+{"kind": "subject_verb", "text": "It have four wheels.", "expected": "It has four wheels."}
+{"kind": "tense", "text": "Yesterday I go to the market.", "expected": "Yesterday I went to the market."}
+{"kind": "tense", "text": "I didn't went to college today.", "expected": "I didn't go to college today."}
+{"kind": "tense", "text": "Last week we eat at a new restaurant.", "expected": "Last week we ate at a new restaurant."}
+{"kind": "tense", "text": "I am having a car.", "expected": "I have a car."}
+{"kind": "tense", "text": "I have seen him yesterday.", "expected": "I saw him yesterday."}
+{"kind": "tense", "text": "When I was child I am playing a lot.", "expected": "When I was a child I played a lot."}
+{"kind": "article", "text": "She is a engineer.", "expected": "She is an engineer."}
+{"kind": "article", "text": "I bought a apple and a orange.", "expected": "I bought an apple and an orange."}
+{"kind": "article", "text": "He is best student in the class.", "expected": "He is the best student in the class."}
+{"kind": "article", "text": "I want to become doctor.", "expected": "I want to become a doctor."}
+{"kind": "preposition", "text": "I am living in Pune since three years.", "expected": "I have been living in Pune for three years."}
+{"kind": "preposition", "text": "I am waiting since two hours.", "expected": "I have been waiting for two hours."}
+{"kind": "preposition", "text": "She is married with a doctor.", "expected": "She is married to a doctor."}
+{"kind": "preposition", "text": "We reached to the station late.", "expected": "We reached the station late."}
+{"kind": "redundancy", "text": "Let us discuss about the problem.", "expected": "Let us discuss the problem."}
+{"kind": "redundancy", "text": "I will return back tomorrow.", "expected": "I will return tomorrow."}
+{"kind": "redundancy", "text": "This phone is more better than that one.", "expected": "This phone is better than that one."}
+{"kind": "redundancy", "text": "I can able to speak English.", "expected": "I can speak English."}
+{"kind": "vocabulary", "text": "How do you cope up with stress?", "expected": "How do you cope with stress?"}
+{"kind": "vocabulary", "text": "My father is out of station this week.", "expected": "My father is out of town this week."}
+{"kind": "vocabulary", "text": "What is your good name?", "expected": "What is your name?"}
+{"kind": "vocabulary", "text": "Please do the needful.", "expected": "Please do what is needed."}
+{"kind": "vocabulary", "text": "I have a doubt in this topic.", "expected": "I have a question about this topic."}
+{"kind": "word_order", "text": "Where you are going?", "expected": "Where are you going?"}
+{"kind": "word_order", "text": "Why you did not call me?", "expected": "Why did you not call me?"}
+{"kind": "word_order", "text": "I always am late for class.", "expected": "I am always late for class."}
+{"kind": "correct", "text": "I agree with you completely.", "expected": "I agree with you completely."}
+{"kind": "correct", "text": "She works in an office near my house.", "expected": "She works in an office near my house."}
+{"kind": "correct", "text": "I have lived in Bengaluru for two years.", "expected": "I have lived in Bengaluru for two years."}
+{"kind": "correct", "text": "We discussed the project yesterday.", "expected": "We discussed the project yesterday."}
+{"kind": "correct", "text": "He goes to a university in Delhi.", "expected": "He goes to a university in Delhi."}
+{"kind": "correct", "text": "Could you tell me where the station is?", "expected": "Could you tell me where the station is?"}
+{"kind": "correct", "text": "I didn't go out last night because it was raining.", "expected": "I didn't go out last night because it was raining."}
+{"kind": "correct", "text": "This is a useful app for learning English.", "expected": "This is a useful app for learning English."}

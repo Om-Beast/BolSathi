@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+*.db
+.pytest_cache/
+.ruff_cache/
+out/
+/data/
+*.egg-info/
+evals/results/load_test.json

@@ -1,0 +1,18 @@
+# One-click deploy: Render dashboard -> New -> Blueprint -> pick this repo.
+services:
+  - type: web
+    name: bolsathi
+    runtime: python
+    plan: free
+    buildCommand: pip install .
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: BOLSATHI_PROVIDER_MODE
+        value: real          # set to "fake" for a keyless demo
+      - key: BOLSATHI_GEMINI_API_KEY
+        sync: false          # Render asks for it at deploy time; never committed
+      - key: BOLSATHI_SARVAM_API_KEY
+        sync: false
