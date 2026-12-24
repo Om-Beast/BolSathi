@@ -62,7 +62,10 @@ sequenceDiagram
 | Agent | Planner reads learner memory through validated, learner-scoped tools; bounded steps; deterministic fallback | `app/learner/` |
 | Pronunciation | wav2vec2 phoneme recognition + weighted alignment (v/w, i/ɪ near-misses) → per-word scores | `app/pronunciation/` |
 | Fine-tuning | M2/ERRANT GEC corpus → app's JSON format → LoRA on Qwen2.5-1.5B → served by vLLM | `training/` |
-| Ops | Docker (non-root, healthcheck), Postgres via compose, graceful drain, load shedding (1013), GitHub Actions | root |
+| Ops | Docker (non-root, healthcheck), Postgres on Railway, graceful drain, load shedding (1013), GitHub Actions | root |
+| Abuse & quota protection | Per-IP limits: 3 live sessions, 20 turns/min, 400 turns/day, 60 API calls/min | `app/ratelimit.py` |
+| Product analytics | Anonymous counts and timings only (no text, no audio): turns, corrected sentences, top mistake types, helpful-vote rate at `GET /api/stats` | `app/learner/repo.py` |
+| UI | Notebook-style page: mistakes struck in red pen with the fix in blue ink, Hindi underlined in marigold, an ink-drop orb that swells with your voice and ripples when Sathi speaks; mobile-first, reduced-motion aware | `static/` |
 
 ## Quick start (offline, no keys, ~1 minute)
 
