@@ -23,7 +23,7 @@ CEFR = Literal["A1", "A2", "B1", "B2", "C1", "C2"]
 
 class Correction(BaseModel):
     original: str = Field(min_length=1, max_length=300)
-    corrected: str = Field(min_length=1, max_length=300)
+    corrected: str = Field(max_length=300)  # may be empty: a deletion ("return back" -> "return")
     category: ErrorCategory
     explanation_hi: str = Field(max_length=400, description="One short, friendly line in simple Hinglish")
 

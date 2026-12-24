@@ -95,7 +95,19 @@ function playPcm(buf) {
   src.onended = () => { state.sources = state.sources.filter((s) => s !== src); };
 }
 
+// Client-side speech (used when the server has no TTS, or a server TTS call failed).
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  const voices = speechSynthesis.getVoices();
+  u.voice = voices.find((v) => v.lang === "en-IN") || voices.find((v) => v.lang.startsWith("en")) || null;
+  u.lang = u.voice?.lang || "en-IN";
+  u.rate = 1.0;
+  speechSynthesis.speak(u);
+}
+
 function stopPlayback() {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
   for (const s of state.sources) { try { s.stop(); } catch { /* already stopped */ } }
   state.sources = [];
   state.nextTime = 0;
@@ -130,6 +142,7 @@ function onEvent(ev) {
       setStatus("Sathi is speaking…");
       break;
     }
+    case "speak": speak(ev.text); break;
     case "reply_end": setStatus("Listening…"); break;
     case "interrupted":
       stopPlayback();

@@ -237,7 +237,7 @@ class VoiceSession:
             # Producer/consumer: TTS for sentence N runs while the LLM is still writing sentence N+1,
             # and audio is sent strictly in order.
             stream = sentence_chunks(tokens())
-            queue: asyncio.Queue[asyncio.Task | None] = asyncio.Queue()
+            queue: asyncio.Queue[tuple[str, asyncio.Task] | None] = asyncio.Queue()
             pending: list[asyncio.Task] = []
 
             async def produce() -> None:
@@ -251,18 +251,29 @@ class VoiceSession:
                         await self.emit({"type": "reply_text", "turn_id": turn_id, "text": sentence})
                         task = asyncio.create_task(self._timed_tts(sentence))
                         pending.append(task)
-                        await queue.put(task)
+                        await queue.put((sentence, task))
                 finally:
                     await queue.put(None)
 
             async def consume() -> None:
-                while (task := await queue.get()) is not None:
-                    audio, tts_ms = await asyncio.wait_for(task, self.s.tts_timeout_s)
+                while (item := await queue.get()) is not None:
+                    sentence, task = item
+                    try:
+                        audio, tts_ms = await asyncio.wait_for(task, self.s.tts_timeout_s)
+                    except (TimeoutError, ProviderError) as e:
+                        # Degrade, don't fail: the client speaks this sentence itself.
+                        log.warning("tts failed, falling back to client speech: %s", e)
+                        self.metrics.inc("tts_fallback")
+                        audio, tts_ms = b"", 0.0
                     if "voice_to_voice_ms" not in trace:
                         trace["tts_first_ms"] = tts_ms
                         trace["voice_to_voice_ms"] = _ms(t_end)
+                        trace["client_tts"] = not audio
                         self.metrics.observe("voice_to_voice_ms", trace["voice_to_voice_ms"])
-                    await self.emit_audio(audio)
+                    if audio:
+                        await self.emit_audio(audio)
+                    else:
+                        await self.emit({"type": "speak", "turn_id": turn_id, "text": sentence})
 
             try:
                 await asyncio.gather(produce(), consume())
@@ -304,8 +315,14 @@ class VoiceSession:
     async def _speak(self, turn_id: int, text: str) -> None:
         try:
             await self.emit({"type": "reply_text", "turn_id": turn_id, "text": text})
-            audio = await asyncio.wait_for(self.p.tts.synthesize(text, self.sr), self.s.tts_timeout_s)
-            await self.emit_audio(audio)
+            try:
+                audio = await asyncio.wait_for(self.p.tts.synthesize(text, self.sr), self.s.tts_timeout_s)
+            except (TimeoutError, ProviderError):
+                audio = b""
+            if audio:
+                await self.emit_audio(audio)
+            else:
+                await self.emit({"type": "speak", "turn_id": turn_id, "text": text})
             await self.emit({"type": "reply_end", "turn_id": turn_id})
             self._remember("assistant", text)
         except (TimeoutError, ProviderError) as e:

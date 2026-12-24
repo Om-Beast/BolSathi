@@ -8,7 +8,7 @@ import httpx
 from app.config import Settings
 from app.metrics import Metrics
 from app.providers.base import ChatLLM, PhonemeRecognizer, STTProvider, ToolCallingLLM, TTSProvider
-from app.providers.fakes import FakeChatLLM, FakeFeedbackModel, FakeSTT, FakeToolLLM, FakeTTS
+from app.providers.fakes import BrowserTTS, FakeChatLLM, FakeFeedbackModel, FakeSTT, FakeToolLLM, FakeTTS
 from app.tutor.router import ConfidenceRouter, Pricing
 
 log = logging.getLogger(__name__)
@@ -83,9 +83,11 @@ def build_providers(settings: Settings, metrics: Metrics) -> Providers:
     if sarvam_key:
         tts = SarvamTTS(**s, timeout_s=settings.tts_timeout_s, model=settings.sarvam_tts_model,
                         speaker=settings.sarvam_tts_speaker, language_code=settings.sarvam_tts_language)
-    else:
+    elif settings.gemini_tts_enabled:
         tts = GeminiTTS(model=settings.gemini_tts_model, timeout_s=settings.tts_timeout_s,
                         voice=settings.gemini_tts_voice, **gs)
+    else:
+        tts = BrowserTTS()
 
     primary = (LocalSLMFeedback(settings.local_slm_url, settings.local_slm_model, http, settings.router_local_timeout_s)
                if settings.local_slm_url else None)

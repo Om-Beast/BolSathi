@@ -100,6 +100,19 @@ class FakeTTS:
         return float_to_pcm16(tone)
 
 
+class BrowserTTS:
+    """No server-side synthesis: the client speaks the text (Web Speech API).
+
+    Zero latency and no quota, at the cost of device-dependent voice quality. Used when no server TTS
+    key is configured, and as the automatic fallback when a server TTS call fails mid-conversation.
+    """
+
+    name = "browser-tts"
+
+    async def synthesize(self, text: str, sample_rate: int) -> bytes:
+        return b""
+
+
 class FakeFeedbackModel:
     """Wraps the heuristic rules with a configurable latency/confidence/failure for router tests."""
 

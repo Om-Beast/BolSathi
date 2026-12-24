@@ -148,3 +148,23 @@ def test_mistakes_survive_immediate_disconnect(client):
     # Hung up the instant the card arrived; the write must still land.
     areas = client.get(f"/api/learners/{lid}/weak-areas").json()["areas"]
     assert {a["category"] for a in areas} >= {"subject_verb_agreement", "article"}
+
+
+def test_failed_server_tts_degrades_to_client_speech(tmp_path):
+    from app.providers.base import ProviderError
+
+    class BrokenTTS:
+        name = "broken"
+
+        async def synthesize(self, text, sample_rate):
+            raise ProviderError("429 quota")
+
+    with TestClient(create_app(fast_settings(tmp_path))) as c:
+        c.app.state.providers.tts = BrokenTTS()
+        with c.websocket_connect("/ws/voice") as ws:
+            ws.receive_json()
+            ws.send_json({"type": "text_input", "text": "hello there"})
+            events, audio = collect_turn(ws)
+            assert audio == 0
+            assert any(e["type"] == "speak" for e in events)
+            assert events[-1]["client_tts"] is True and "error" not in [e["type"] for e in events]

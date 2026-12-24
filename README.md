@@ -68,7 +68,7 @@ sequenceDiagram
 pip install -e ".[dev]"
 make run                      # BOLSATHI_PROVIDER_MODE=fake
 open http://localhost:8000    # tap the mic, or type a sentence
-make test                     # 63 tests
+make test                     # 65 tests
 make load-test                # 50 concurrent real-time sessions
 ```
 
@@ -101,7 +101,7 @@ Measured in this repo (2-core CPU container, `evals/results/`):
 
 | Measurement | Result |
 |---|---|
-| Unit + integration tests | 63 passing (VAD, chunker, router, agent guardrails, pronunciation, provider HTTP contracts, WebSocket e2e incl. barge-in) |
+| Unit + integration tests | 65 passing (VAD, chunker, router, agent guardrails, pronunciation, provider HTTP contracts, WebSocket e2e incl. barge-in) |
 | 50 concurrent sessions × 3 turns, simulated providers | 150/150 turns, 0 errors · server voice-to-voice p50 **584 ms** / p95 **635 ms** against a simulated provider budget of ≈580 ms |
 | 150 concurrent sessions × 2 turns, simulated providers | 300/300 turns, 0 errors · p50 587 ms / p95 642 ms — orchestration overhead stays flat as load triples |
 | Rule-based feedback baseline (40 labelled learner sentences) | 65 % exact-correction accuracy; 0 % on word order → why the LLM path exists |

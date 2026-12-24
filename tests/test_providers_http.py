@@ -185,7 +185,7 @@ def test_real_mode_with_only_gemini_key_builds_gemini_speech():
     from app.providers.registry import build_providers
 
     p = build_providers(Settings(provider_mode="real", gemini_api_key="k", sarvam_api_key=None), Metrics())
-    assert p.stt.name == "gemini-stt" and p.tts.name == "gemini-tts"
+    assert p.stt.name == "gemini-stt" and p.tts.name == "browser-tts"
 
 
 async def test_gemini_drops_thinking_config_if_model_rejects_it():

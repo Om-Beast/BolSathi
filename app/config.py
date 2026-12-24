@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     gemini_stt_model: str = "gemini-3.5-flash-lite"
     gemini_tts_model: str = "gemini-3.1-flash-tts-preview"
     gemini_tts_voice: str = "Kore"
+    gemini_tts_enabled: bool = False  # free-tier quota is tiny; default to browser speech without Sarvam
     gemini_thinking_level: str | None = "minimal"  # empty to let the model decide
     llm_timeout_s: float = 10.0
     stt_timeout_s: float = 8.0
