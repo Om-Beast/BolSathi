@@ -43,8 +43,8 @@ class Settings(BaseSettings):
     # LLMs
     gemini_api_key: SecretStr | None = None
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
-    gemini_chat_model: str = "gemini-2.5-flash"
-    gemini_feedback_model: str = "gemini-2.5-flash"
+    gemini_chat_model: str = "gemini-3.5-flash-lite"
+    gemini_feedback_model: str = "gemini-3.5-flash-lite"
     llm_timeout_s: float = 10.0
     stt_timeout_s: float = 8.0
     tts_timeout_s: float = 8.0
